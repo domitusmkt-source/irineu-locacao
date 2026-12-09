@@ -49,6 +49,18 @@ export function extrairAvisoCbsIbs(caracteristicas: SimobCaracteristica[] | unde
   })
 }
 
+const GRUPO_VALORES_ID = 2
+
+/**
+ * Itens Sim/Não que são custos, não atributos do imóvel: tudo do grupo "Valores"
+ * (ex.: "Seguro Incêndio - Sob Consulta") e marcações de taxa/seguro cadastradas
+ * em outros grupos (ex.: "Taxas", no grupo "Físicas"). Não entram em "Diferenciais".
+ */
+function isCustoOuTaxa(c: SimobCaracteristica): boolean {
+  if ((c.grupo?.id ?? c.idGrupo) === GRUPO_VALORES_ID) return true
+  return /\b(taxas?|seguros?)\b/.test(norm(c.descricao || ''))
+}
+
 export interface CaracteristicasExtraidas {
   quartos?: number
   banheiros?: number
@@ -83,7 +95,7 @@ export function extrairCaracteristicas(caracteristicas: SimobCaracteristica[] | 
     .filter((c) => {
       const tipo = c.tipoCaracteristica ?? c.tipo
       // CBS e IBS é um aviso tributário exibido junto aos valores, não um diferencial.
-      return tipo === 1 && /sim/i.test(c.valor || '') && !isCaracteristicaCbsIbs(c.descricao)
+      return tipo === 1 && /sim/i.test(c.valor || '') && !isCaracteristicaCbsIbs(c.descricao) && !isCustoOuTaxa(c)
     })
     .map((c) => toTitleCasePtBr(c.descricao))
     .filter(Boolean)

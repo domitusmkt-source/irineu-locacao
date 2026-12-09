@@ -2,7 +2,7 @@
 import { useState, useMemo, useEffect, useDeferredValue, useId, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
-import { SlidersHorizontal, Search, X, ChevronDown, Hash } from 'lucide-react'
+import { SlidersHorizontal, Search, X, ChevronDown, ArrowRight } from 'lucide-react'
 import { CardImovel } from '@/components/imoveis/CardImovel'
 import { filtrarImoveis, imoveisComCodigo, normalizarCodigo } from '@/lib/api/simob/filtro'
 import { FiltrosImovel, Imovel, TipoImovel, CategoriaImovel } from '@/types/imovel'
@@ -35,6 +35,8 @@ interface FiltrosSidebarProps {
   limparFiltros: () => void
   tiposDisponiveis: [string, string][]
   cidadesDisponiveis: string[]
+  /** Renderizado dentro do painel lateral (mobile/tablet), que tem o X de fechar no canto. */
+  emPainel?: boolean
 }
 
 // Declarado FORA de ImoveisContent de propósito. Antes ele era uma função criada
@@ -55,6 +57,7 @@ function FiltrosSidebar({
   limparFiltros,
   tiposDisponiveis,
   cidadesDisponiveis,
+  emPainel = false,
 }: FiltrosSidebarProps) {
   // Ids únicos por instância (o painel existe no desktop e no menu mobile).
   const uid = useId()
@@ -68,39 +71,15 @@ function FiltrosSidebar({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center justify-between">
+      {/* No painel mobile, pr-8 afasta o "Limpar" do X de fechar do Sheet (top-3 right-3). */}
+      <div className={`flex items-center justify-between ${emPainel ? 'pr-8' : ''}`}>
         <h3 className="font-bold text-[#1E293B]">Filtros</h3>
         <button onClick={limparFiltros} className="text-sm text-[#E32618] hover:underline flex items-center gap-1">
           <X size={14} /> Limpar
         </button>
       </div>
 
-      <form role="search" aria-label="Buscar pelo código do imóvel" onSubmit={onSubmitCodigo}>
-        <label htmlFor={idCodigo} className="block text-xs font-semibold text-gray-500 uppercase mb-2">Código do imóvel</label>
-        <div className="relative">
-          <Hash size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-          <Input
-            id={idCodigo}
-            type="text"
-            value={codigoDigitado}
-            onChange={(e) => setCodigoDigitado(e.target.value)}
-            placeholder="Digite o código do imóvel"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            enterKeyHint="search"
-            className="pl-9 pr-[4.5rem]"
-          />
-          <button
-            type="submit"
-            className="absolute right-1 top-1/2 -translate-y-1/2 h-6 px-2.5 rounded-md bg-[#1C3E77] hover:bg-[#0D2853] text-white text-xs font-semibold transition-colors"
-          >
-            Buscar
-          </button>
-        </div>
-      </form>
-
+      {/* Busca original (lupa), mesma posição e visual da versão publicada. */}
       <div>
         <label htmlFor={idBusca} className="block text-xs font-semibold text-gray-500 uppercase mb-2">Busca</label>
         <div className="relative">
@@ -114,6 +93,33 @@ function FiltrosSidebar({
           />
         </div>
       </div>
+
+      <form role="search" aria-label="Buscar pelo código do imóvel" onSubmit={onSubmitCodigo}>
+        <label htmlFor={idCodigo} className="block text-xs font-semibold text-gray-500 uppercase mb-2">Código do imóvel</label>
+        <div className="relative">
+          <Input
+            id={idCodigo}
+            type="text"
+            value={codigoDigitado}
+            onChange={(e) => setCodigoDigitado(e.target.value)}
+            placeholder="Digite o código do imóvel"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            enterKeyHint="search"
+            className="pl-3 pr-10 placeholder:text-sm"
+          />
+          <button
+            type="submit"
+            aria-label="Buscar pelo código"
+            title="Buscar pelo código"
+            className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-7 flex items-center justify-center rounded-md bg-[#1C3E77] hover:bg-[#0D2853] text-white transition-colors"
+          >
+            <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </form>
 
       <div>
         <label className="block text-xs font-semibold text-gray-500 uppercase mb-2">Categoria</label>
@@ -305,8 +311,10 @@ function ImoveisContent({ imoveisIniciais }: ImoveisBuscaProps) {
     setPagina(1)
   }
 
-  const filtrosSidebar = (
+  // Função comum (não componente): só monta o elemento <FiltrosSidebar>, cujo tipo é estável.
+  const filtrosSidebar = (emPainel = false) => (
     <FiltrosSidebar
+      emPainel={emPainel}
       filtros={filtros}
       setFiltros={setFiltros}
       busca={busca}
@@ -336,7 +344,7 @@ function ImoveisContent({ imoveisIniciais }: ImoveisBuscaProps) {
           {/* Sidebar desktop */}
           <aside className="hidden lg:block w-72 shrink-0">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
-              {filtrosSidebar}
+              {filtrosSidebar()}
             </div>
           </aside>
 
@@ -368,7 +376,7 @@ function ImoveisContent({ imoveisIniciais }: ImoveisBuscaProps) {
                     Filtros
                   </SheetTrigger>
                   <SheetContent side="left" className="w-80 p-6 overflow-y-auto">
-                    {filtrosSidebar}
+                    {filtrosSidebar(true)}
                   </SheetContent>
                 </Sheet>
 
