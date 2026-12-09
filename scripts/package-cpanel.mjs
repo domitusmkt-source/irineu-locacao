@@ -22,7 +22,18 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const root = process.cwd()
 const outDir = path.join(root, 'deploy-pacote')
-const stageName = 'irineu-locacao-cpanel'
+// TAR e run() são definidos abaixo; aqui só precisamos do git.
+const git = (args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' })
+const commit = git(['rev-parse', '--short', 'HEAD']).stdout?.trim() || 'local'
+const alteracoesPendentes = (git(['status', '--porcelain', '--', 'src', 'public', 'scripts', 'deploy', 'package.json', 'package-lock.json', 'next.config.ts']).stdout || '').trim()
+if (alteracoesPendentes && !process.argv.includes('--allow-dirty')) {
+  console.error(`\n✖ Há alterações não commitadas:\n${alteracoesPendentes}\nFaça o commit antes, para o nome do pacote (commit ${commit}) corresponder ao código.\n`)
+  process.exit(1)
+}
+const versao = `${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${commit}`
+// A pasta de dentro do .zip leva a versão no nome: extrair no servidor cria uma
+// pasta NOVA ao lado da que está no ar (irineu-locacao-cpanel), sem sobrescrevê-la.
+const stageName = `irineu-locacao-cpanel-${versao}`
 const stageRoot = path.join(outDir, stageName)
 // O servidor fica em <pacote>/standalone; a raiz do pacote não tem node_modules
 // (o "Setup Node.js App" do CloudLinux reserva esse nome na raiz da aplicação).
@@ -43,9 +54,10 @@ if (process.platform !== 'linux') buildArgs.push('--allow-non-linux')
 const b = spawnSync(process.execPath, buildArgs, { stdio: 'inherit' })
 if (b.status !== 0) fail('Build standalone falhou.')
 
-// 2. Pasta de montagem
-fs.rmSync(outDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
+// 2. Pasta de montagem. Só a montagem DESTA versão é recriada: pacotes
+// anteriores em deploy-pacote/ (referência para rollback) são preservados.
 fs.mkdirSync(outDir, { recursive: true })
+fs.rmSync(stageRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
 fs.mkdirSync(stageRoot, { recursive: true })
 fs.cpSync(standalone, stage, { recursive: true, dereference: true })
 // Credenciais nunca vão no pacote.
@@ -97,11 +109,30 @@ for (const rel of ['server.js', path.join('.next', 'required-server-files.json')
 ok('caminhos da máquina de build substituídos por "." em server.js e required-server-files.json')
 
 // 5. Arquivos de inicialização e instalação
-for (const f of ['app.js', 'LEIA-ME-INSTALACAO.md', 'modelo.env.production.local']) {
+for (const f of ['app.js', 'LEIA-ME-INSTALACAO.md', 'ATUALIZACAO-VERSAO.md', 'modelo.env.production.local']) {
   fs.copyFileSync(path.join(root, 'deploy', 'cpanel', f), path.join(stageRoot, f))
 }
 if (!fs.existsSync(path.join(stage, 'node_modules', '@next', 'env'))) fail('@next/env ausente no standalone (necessário ao app.js).')
 ok('app.js, LEIA-ME-INSTALACAO.md e modelo.env.production.local incluídos na raiz do pacote')
+
+fs.writeFileSync(path.join(stageRoot, 'VERSAO.txt'),
+  `Irineu Locação — pacote cPanel\nversão: ${versao}\ncommit: ${git(['rev-parse', 'HEAD']).stdout.trim()}\n` +
+  `branch: ${git(['rev-parse', '--abbrev-ref', 'HEAD']).stdout.trim()}\ngerado em: ${new Date().toISOString()}\nalvo: Node.js 22, Linux x64 (glibc)\n`)
+ok('VERSAO.txt incluído')
+
+// 5b. Nenhum binário de Windows/macOS no pacote: todo módulo nativo precisa ser ELF (Linux).
+const binarios = []
+const listarBinarios = (dir) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name)
+    if (e.isDirectory()) listarBinarios(p)
+    else if (/\.(node|dll|exe|dylib)$/i.test(e.name)) binarios.push(p)
+  }
+}
+listarBinarios(stageRoot)
+const invalidos = binarios.filter((f) => !elf(f))
+if (invalidos.length) fail('Binários não-Linux no pacote:\n' + invalidos.map((f) => '  ' + path.relative(stageRoot, f)).join('\n'))
+ok(`binários nativos: ${binarios.length}, todos ELF Linux (${binarios.map((f) => path.basename(f)).join(', ')})`)
 
 // 6. Varredura de segredos (compara com os valores locais, sem exibi-los)
 const { loadEnvConfig } = require('@next/env')
@@ -123,10 +154,9 @@ if (achados) fail('O pacote contém credenciais. Nada foi gerado.')
 ok(`varredura de segredos: nenhum token encontrado no pacote (${segredos.length} valores verificados)`)
 
 // 7. Compactação
-const commit = run('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).stdout.trim() || 'local'
-const data = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-const zipName = `irineu-locacao-cpanel-node22-linux-x64-${data}-${commit}.zip`
+const zipName = `irineu-locacao-cpanel-node22-linux-x64-${versao}.zip`
 const zipPath = path.join(outDir, zipName)
+fs.rmSync(zipPath, { force: true })
 const z = process.platform === 'win32'
   ? run(TAR, ['-a', '-c', '-f', zipName, stageName], { cwd: outDir, shell: false })
   : run('zip', ['-qr', zipName, stageName], { cwd: outDir })

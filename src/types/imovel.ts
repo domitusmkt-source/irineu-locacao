@@ -30,6 +30,12 @@ export interface Imovel {
   latitude?: number
   longitude?: number
   codigoSimob?: string
+  /**
+   * Aviso "CBS e IBS, se aplicável." (reforma tributária). `true` só quando a
+   * característica "CBS e IBS" foi cadastrada e marcada no imóvel na Simob/Flex.
+   * Nunca carrega valor nem alíquota: é apenas um aviso.
+   */
+  avisoCbsIbs?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -45,4 +51,6 @@ export interface FiltrosImovel {
   quartos?: number
   vagas?: number
   busca?: string
+  /** Código comercial do imóvel na Simob (o exibido como "Cód." e usado na URL), não o id interno. */
+  codigo?: string
 }

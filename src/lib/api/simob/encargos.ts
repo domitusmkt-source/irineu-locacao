@@ -1,3 +1,4 @@
+import { isCaracteristicaCbsIbs } from './caracteristicas'
 import { parseBrNumber } from './parse'
 import type { SimobCaracteristica } from './types'
 
@@ -20,6 +21,8 @@ export function extrairEncargos(caracteristicas: SimobCaracteristica[] | undefin
   return lista
     .filter((c) => {
       const grupoId = c.grupo?.id ?? c.idGrupo
+      // "CBS e IBS" é só um aviso (sem valor definido): nunca vira encargo nem entra no total.
+      if (isCaracteristicaCbsIbs(c.descricao)) return false
       return grupoId === GRUPO_VALORES_ID && (c.publicar ?? true)
     })
     .map((c) => ({

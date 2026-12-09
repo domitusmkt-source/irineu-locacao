@@ -49,7 +49,17 @@ Se a Simob estiver fora do ar durante o build, ele falha e nada muda no site.
 
 ## Atualizações futuras
 
-```
-cd ~/irineu-app && git pull && npm install && npm run build:standalone
-```
-Depois, "Restart" no "Setup Node.js App".
+Produção atual (desde 09/11/2026): pacote pronto, sem Terminal no servidor, em
+`/home/irineulocacaocom/irineu-locacao-cpanel` (startup file `app.js`).
+
+1. No projeto (com tudo commitado): `npm run package:cpanel`. Gera
+   `deploy-pacote/irineu-locacao-cpanel-node22-linux-x64-<data>-<commit>.zip`;
+   pacotes anteriores na pasta são preservados.
+2. O `.zip` extrai para `irineu-locacao-cpanel-<data>-<commit>/` — uma pasta **nova**,
+   nunca por cima da que está no ar.
+3. Seguir `deploy/cpanel/ATUALIZACAO-VERSAO.md` (vai dentro do pacote): backup,
+   credenciais, pré-validação opcional, troca por renomeação e rollback.
+
+Com Terminal/SSH e o código clonado no servidor, a alternativa continua sendo
+`git pull && npm install && npm run build:standalone` + "Restart" — mas também
+numa pasta separada, para manter o rollback.

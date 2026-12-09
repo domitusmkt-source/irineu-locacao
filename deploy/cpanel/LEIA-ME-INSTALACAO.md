@@ -85,8 +85,9 @@ Linhas esperadas:
 Qualquer linha com **ATENÇÃO** deve ser resolvida antes de continuar.
 
 ### 5. Atualizações futuras
-Gerar um novo pacote (`npm run package:cpanel` no projeto), enviar, extrair por cima
-**preservando** o `.env.production.local`, e *Restart*.
+**Não extraia uma versão nova por cima da que está no ar.** Siga o arquivo
+`ATUALIZACAO-VERSAO.md` (incluído neste pacote): backup, extração em pasta
+separada, troca por renomeação e rollback em menos de 1 minuto.
 
 ### 6. Testes antes do DNS (feitos pela equipe técnica)
 Com o site acessível pelo endereço de teste (ou via `curl --resolve` para o IP do servidor):

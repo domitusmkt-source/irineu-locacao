@@ -21,6 +21,34 @@ function acharValor(caracteristicas: SimobCaracteristica[], predicate: (descNorm
   return item?.valor
 }
 
+/**
+ * Característica "CBS e IBS" (reforma tributária), cadastrada pela imobiliária
+ * na Simob/Flex. Reconhecida pela descrição — como as demais, o id varia — desde
+ * que contenha as siglas CBS e IBS (ex.: "CBS e IBS", "CBS/IBS", "IBS e CBS").
+ */
+export function isCaracteristicaCbsIbs(descricao: string | undefined | null): boolean {
+  const d = norm(descricao || '')
+  return /\bcbs\b/.test(d) && /\bibs\b/.test(d)
+}
+
+/** Valores que indicam "não marcado" numa característica Sim/Não ou de texto. */
+const VALOR_NEGATIVO = /^(nao|n|0|false|-)$/
+
+/**
+ * `true` quando o imóvel tem a característica "CBS e IBS" publicada e marcada.
+ * Aceita Sim/Não ("Sim"/"1") ou texto preenchido; vazio, "Não" ou "0" = sem aviso,
+ * e `publicar: false` (despublicada na Flex) também = sem aviso. O valor em si
+ * nunca é exibido nem usado em cálculo.
+ */
+export function extrairAvisoCbsIbs(caracteristicas: SimobCaracteristica[] | undefined): boolean {
+  return (caracteristicas || []).some((c) => {
+    if (!isCaracteristicaCbsIbs(c.descricao)) return false
+    if (c.publicar === false) return false
+    const valor = norm(String(c.valor ?? ''))
+    return valor.length > 0 && !VALOR_NEGATIVO.test(valor)
+  })
+}
+
 export interface CaracteristicasExtraidas {
   quartos?: number
   banheiros?: number
@@ -54,7 +82,8 @@ export function extrairCaracteristicas(caracteristicas: SimobCaracteristica[] | 
   const diferenciais = lista
     .filter((c) => {
       const tipo = c.tipoCaracteristica ?? c.tipo
-      return tipo === 1 && /sim/i.test(c.valor || '')
+      // CBS e IBS é um aviso tributário exibido junto aos valores, não um diferencial.
+      return tipo === 1 && /sim/i.test(c.valor || '') && !isCaracteristicaCbsIbs(c.descricao)
     })
     .map((c) => toTitleCasePtBr(c.descricao))
     .filter(Boolean)

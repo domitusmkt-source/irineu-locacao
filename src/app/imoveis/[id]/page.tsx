@@ -249,9 +249,13 @@ export default async function ImovelPage({ params }: { params: Promise<{ id: str
                         {formatPrecoDetalhado(imovel.preco + totalEncargos)}
                       </span>
                     </div>
+                    {imovel.avisoCbsIbs && <p className="text-xs text-gray-500 pt-2">CBS e IBS, se aplicável.</p>}
                   </div>
                 ) : (
-                  <p className="text-xs text-gray-400 mb-5">+ encargos conforme contrato</p>
+                  <div className="mb-5 space-y-1">
+                    <p className="text-xs text-gray-400">+ encargos conforme contrato</p>
+                    {imovel.avisoCbsIbs && <p className="text-xs text-gray-500">CBS e IBS, se aplicável.</p>}
+                  </div>
                 )}
 
                 <a

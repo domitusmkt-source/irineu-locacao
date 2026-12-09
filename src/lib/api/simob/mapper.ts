@@ -1,6 +1,6 @@
 import type { Imovel } from '@/types/imovel'
 import { buildImovelImageUrl } from './image'
-import { extrairCaracteristicas } from './caracteristicas'
+import { extrairAvisoCbsIbs, extrairCaracteristicas } from './caracteristicas'
 import { extrairEncargos } from './encargos'
 import { classificarCategoria } from './categorias'
 import { formatCep, slugify, stripHtml, toTitleCasePtBr } from './parse'
@@ -95,6 +95,7 @@ export function mapDetalheToImovel(item: SimobImovelDetalhe): Imovel {
     fotos: imagensSource.length > 0 ? imagensSource : [FOTO_PLACEHOLDER],
     destaque: false,
     codigoSimob: item.codigo,
+    avisoCbsIbs: extrairAvisoCbsIbs(item.caracteristicas),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }
