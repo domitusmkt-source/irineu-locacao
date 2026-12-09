@@ -20,7 +20,21 @@ function labelFromSlug(slug: string): string {
   return slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 }
 
-const selectClass = 'w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#1C3E77] bg-white appearance-none'
+/** Filtros a partir da URL (?tipo, ?cidade, ?categoria, ?preco=min-max, ?codigo). */
+function filtrosDaUrl(params: Pick<URLSearchParams, 'get'>): FiltrosImovel {
+  const [min, max] = (params.get('preco') || '').split('-').map(Number)
+  const codigo = normalizarCodigo(params.get('codigo') || '')
+  return {
+    tipo: (params.get('tipo') as TipoImovel) || undefined,
+    cidade: params.get('cidade') || undefined,
+    categoria: (params.get('categoria') as CategoriaImovel) || undefined,
+    precoMin: min || undefined,
+    precoMax: max || undefined,
+    codigo: codigo || undefined,
+  }
+}
+
+const selectClass ='w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#1C3E77] bg-white appearance-none'
 
 interface FiltrosSidebarProps {
   filtros: FiltrosImovel
@@ -203,13 +217,8 @@ function ImoveisContent({ imoveisIniciais }: ImoveisBuscaProps) {
   const [erro, setErro] = useState<string | null>(null)
 
   const codigoInicial = normalizarCodigo(searchParams.get('codigo') || '')
-  const [filtros, setFiltros] = useState<FiltrosImovel>({
-    tipo: (searchParams.get('tipo') as TipoImovel) || undefined,
-    cidade: searchParams.get('cidade') || undefined,
-    categoria: (searchParams.get('categoria') as CategoriaImovel) || undefined,
-    codigo: codigoInicial || undefined,
-  })
-  const [busca, setBusca] = useState('')
+  const [filtros, setFiltros] = useState<FiltrosImovel>(() => filtrosDaUrl(searchParams))
+  const [busca, setBusca] = useState(searchParams.get('busca') || '')
   // O input mostra `busca` imediatamente; a filtragem usa o valor adiado, para
   // a digitação nunca esperar o recálculo da lista.
   const buscaAdiada = useDeferredValue(busca)
@@ -219,13 +228,17 @@ function ImoveisContent({ imoveisIniciais }: ImoveisBuscaProps) {
   const [pagina, setPagina] = useState(1)
   const [sheetOpen, setSheetOpen] = useState(false)
 
+  // A URL mudou sem desmontar a página (ex.: nova pesquisa pela lupa do cabeçalho
+  // estando já em /imoveis, ou filtros vindos da Home): reaplica busca e filtros.
+  // Digitar nos campos não altera a URL, então isto não interfere na digitação.
+  const chaveUrl = searchParams.toString()
   useEffect(() => {
-    const preco = searchParams.get('preco')
-    if (preco) {
-      const [min, max] = preco.split('-').map(Number)
-      setFiltros((f) => ({ ...f, precoMin: min || undefined, precoMax: max || undefined }))
-    }
-  }, [searchParams])
+    const params = new URLSearchParams(chaveUrl)
+    setFiltros(filtrosDaUrl(params))
+    setBusca(params.get('busca') || '')
+    setCodigoDigitado(normalizarCodigo(params.get('codigo') || ''))
+    setPagina(1)
+  }, [chaveUrl])
 
   useEffect(() => {
     // Lista já veio renderizada do servidor (HTML indexável); só busca no
